@@ -1,0 +1,13 @@
+# dados pessoais: configurações e chaves, artigos, conversas, notas, perfil
+dados/
+cofre/
+sessoes/
+perfil.md
+legado/
+
+# ambiente
+.venv/
+__pycache__/
+*.pyc
+.claude/
+*.log

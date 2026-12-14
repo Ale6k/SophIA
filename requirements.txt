@@ -1,0 +1,10 @@
+﻿edge-tts
+faster-whisper
+numpy
+httpx
+fastapi
+uvicorn
+python-multipart
+trafilatura
+pypdf
+anthropic

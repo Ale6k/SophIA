@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>SophIA — manual de uso</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  body { font-family: "Segoe UI", system-ui, sans-serif; color: #1f2328; font-size: 10.5pt; line-height: 1.5; margin: 0; }
+  h1 { font-size: 22pt; margin: 0 0 2mm; color: #23395b; }
+  h2 { font-size: 14pt; color: #23395b; border-bottom: 1.5px solid #c9d3e3; padding-bottom: 1mm; margin: 7mm 0 3mm; break-after: avoid; }
+  h3 { font-size: 11pt; margin: 4mm 0 1mm; color: #2d4a73; break-after: avoid; }
+  p { margin: 0 0 2.5mm; }
+  .sub { color: #57606a; font-size: 11pt; margin-bottom: 5mm; }
+  code { font-family: Consolas, monospace; font-size: 9pt; background: #f0f3f7; padding: 0 1mm; border-radius: 2px; }
+  table { border-collapse: collapse; width: 100%; margin: 2mm 0 3mm; font-size: 9.5pt; break-inside: avoid; }
+  th, td { border: 1px solid #d0d7de; padding: 1.5mm 2mm; text-align: left; vertical-align: top; }
+  th { background: #eef2f8; }
+  .caixa { background: #eef3f9; border-radius: 6px; padding: 2.5mm 4mm; margin: 3mm 0; break-inside: avoid; }
+  .aviso { background: #fbefe6; }
+  figure { margin: 3mm 0 4mm; text-align: center; break-inside: avoid; }
+  figcaption { font-size: 9pt; color: #57606a; margin-top: 1mm; }
+  ol, ul { margin: 0 0 3mm; padding-left: 6mm; }
+  li { margin-bottom: 1mm; }
+  .quebra { break-before: page; }
+  svg text { font-family: "Segoe UI", sans-serif; }
+.capa h1 { font-size: 34pt; margin-top: 30mm; }
+  .capa .sub { font-size: 14pt; }
+  .sumario { columns: 2; font-size: 11pt; }
+  td:first-child { white-space: nowrap; }
+  td.solto, .solto td:first-child { white-space: normal; }
+</style>
+</head>
+<body>
+<section class="capa">
+  <h1>SophIA</h1>
+  <p class="sub">Manual de uso: todas as funções, as configurações e como conectar outras IAs.</p>
+  <p class="caixa">A SophIA lê artigos científicos para você em voz alta, como uma aula tranquila. Ela deixa você interromper a qualquer momento para perguntar a um tutor, monta um grafo do que você foi entendendo e, no fim, escreve notas para o Obsidian. Tudo roda no seu computador: o navegador é só a tela.</p>
+  <h3>Sumário</h3>
+  <ol class="sumario">
+    <li>Abrir e fechar</li>
+    <li>Importar um artigo</li>
+    <li>Ouvir: o player</li>
+    <li>Perguntar ao tutor</li>
+    <li>O painel lateral: Conversa, Grafo e Notas</li>
+    <li>Botões, teclado e fone</li>
+    <li>Configurações</li>
+    <li>Conectar outras IAs</li>
+    <li>Custos e termos de uso</li>
+    <li>Problemas comuns</li>
+    <li>Apêndice: como funciona por dentro</li>
+  </ol>
+</section>
+
+<h2 class="quebra">1. Abrir e fechar</h2>
+<h3>Abrir</h3>
+<p>Dê dois cliques no atalho <b>SophIA</b> da área de trabalho. Ele liga o servidor sem abrir janela preta e abre o navegador em <code>http://127.0.0.1:8740</code>. Se a SophIA já estiver aberta, o atalho só abre uma nova aba nela, sem ligar outra cópia.</p>
+<p>Se o atalho sumir, recrie-o rodando <code>criar_atalho.ps1</code> na pasta do projeto (clique direito → Executar com PowerShell).</p>
+<h3>Fechar</h3>
+<ul>
+  <li><b>Botão Fechar</b> (canto superior direito): salva onde você parou, encerra o servidor e qualquer chamada de IA que esteja em andamento.</li>
+  <li><b>Fechar a aba ou o navegador</b>: se a SophIA foi aberta pelo atalho, ela se encerra sozinha cerca de 45 segundos depois que a última aba fecha (ou em até 5 minutos, se o navegador não avisar). Se estiver preparando um artigo, espera terminar antes.</li>
+  <li>Recarregar a página não derruba nada.</li>
+</ul>
+<h3>Tema claro e escuro</h3>
+<p>O botão redondo ao lado de Configurações alterna entre <b>automático</b> (segue o Windows), <b>claro</b> e <b>escuro</b>. A escolha fica salva.</p>
+
+<h2>2. Importar um artigo</h2>
+<p>Na <b>Biblioteca</b>, arraste um PDF, TXT ou MD para a caixa "Novo artigo", clique nela para escolher o arquivo, ou cole o link de uma página e clique em <b>Importar link</b>.</p>
+<p>Antes de importar, escolha o modo de leitura:</p>
+<table>
+  <tr><th>Modo</th><th>O que faz</th><th>Quando usar</th></tr>
+  <tr><td>Palestra</td><td>reconta o artigo com fluidez, como alguém explicando</td><td>para entender a ideia, ouvindo no fone</td></tr>
+  <tr><td>Fiel</td><td>mantém o texto do autor, só adaptado para a fala</td><td>quando a redação exata importa</td></tr>
+</table>
+<p>O preparo acontece em lotes de cerca de 4 páginas. Em todos os modos, a IA tira referências, rodapés e textos do modelo da revista, descreve as figuras em palavras, lê equações por extenso e traduz para português do Brasil artigos em outra língua. Você pode começar a ouvir assim que o primeiro lote fica pronto; a barra mostra "(ainda preparando)" até o fim.</p>
+<p>Na biblioteca, cada artigo mostra o estado (preparando, pronto, erro), quanto você já ouviu e o botão <b>remover</b>. Remover apaga o roteiro e os áudios, mas não as notas que já foram para o cofre.</p>
+
+<h2>3. Ouvir: o player</h2>
+<p>Ao abrir um artigo, a tela se divide em duas partes: o texto à esquerda e o painel à direita.</p>
+<h3>O texto</h3>
+<ul>
+  <li>No topo ficam título, autores e <b>Antes de ouvir: conceitos-chave</b>, um glossário curto para ler antes de começar.</li>
+  <li>O trecho que está tocando ganha fundo destacado e fica sempre no meio da tela. Enquanto a SophIA lê, os outros trechos ficam mais apagados (modo foco).</li>
+  <li>Clique em qualquer trecho para pular até ele. Figuras explicadas aparecem com a etiqueta "Figura explicada".</li>
+  <li>Os ícones ao lado de um trecho indicam que você o marcou ou perguntou sobre ele.</li>
+</ul>
+<h3>Os controles</h3>
+<table>
+  <tr><th>Controle</th><th>Função</th></tr>
+  <tr><td>Botão redondo grande</td><td>Começar, Pausar leitura, Continuar, Parar resposta ou Ouvir de novo, conforme o momento. O rótulo embaixo diz o que ele vai fazer.</td></tr>
+  <tr><td>Voltar / Avançar</td><td>trecho anterior ou próximo</td></tr>
+  <tr><td>Perguntar</td><td>pausa a leitura e começa a gravar sua pergunta (veja a seção 4)</td></tr>
+  <tr><td>Ideia</td><td>grava uma ideia sua; o tutor ajuda a desenvolver e ela entra nas notas</td></tr>
+  <tr><td>Repetir</td><td>lê de novo o trecho atual</td></tr>
+  <tr><td>Marcar</td><td>guarda o trecho como importante para as notas</td></tr>
+  <tr><td>Velocidade</td><td>de 0,7× a 1,5×, vale para o leitor e para o tutor</td></tr>
+</table>
+<p>A posição é salva sozinha: ao reabrir o artigo, ele continua do trecho em que você parou.</p>
+
+<h2>4. Perguntar ao tutor</h2>
+<ol>
+  <li>Aperte <b>Perguntar</b> (ou Espaço, ou o botão do fone). A leitura pausa e um sinal sonoro avisa que está gravando.</li>
+  <li>Fale a pergunta e aperte <b>Enviar pergunta</b>. A SophIA transcreve sua fala e manda para o tutor.</li>
+  <li>O tutor responde em voz. Ao terminar, a leitura fica pausada (ou volta sozinha, se você ativou isso nas configurações).</li>
+</ol>
+<p>Também dá para digitar a pergunta na caixa da aba Conversa.</p>
+<h3>O que o tutor sabe</h3>
+<p>O tutor recebe o <b>artigo inteiro</b>, não só o que você já ouviu, com marcas de "já ouvido", "trecho atual" e "ainda não ouvido". Por isso ele pode fazer um resumo geral, adiantar a conclusão ou explicar algo que vem depois, e avisa quando está adiantando. Ele também lembra das últimas perguntas da sessão e do seu perfil de aprendizagem (<code>perfil.md</code>).</p>
+<p>As respostas têm cerca de 120 palavras (ajustável). Pedidos de aprofundamento ou de resumo geral podem chegar ao triplo.</p>
+<h3>Cancelar</h3>
+<p>O botão <b>Cancelar</b> (ou Esc) aparece enquanto você grava, enquanto a fala é transcrita, enquanto o tutor pensa e enquanto ele responde. Cancelar descarta a pergunta e nada fica registrado; durante a resposta, só para a fala.</p>
+
+<h2>5. O painel lateral: Conversa, Grafo e Notas</h2>
+<p>O painel ocupa a altura da tela, com rolagem própria, e tem três abas. O botão no canto das abas <b>amplia o painel</b>: ele fica mais largo e o player vira uma barra compacta. Clique de novo para voltar.</p>
+<h3>Conversa</h3>
+<p>Todas as suas perguntas, ideias e marcações, com as respostas. Em cada pergunta, "trecho N" leva até o ponto do artigo; em cada resposta, <b>ouvir de novo</b> repete o áudio.</p>
+<h3>Grafo</h3>
+<p>O grafo mostra o que <b>você</b> foi aprendendo, montado a partir das suas perguntas e das respostas do tutor:</p>
+<ul>
+  <li>Depois de cada resposta, uma chamada rápida a uma IA extrai de 1 a 5 conceitos e as ligações entre eles.</li>
+  <li>Conceitos que voltam em outras perguntas não se repetem: o círculo deles cresce.</li>
+  <li>Os conceitos da pergunta mais recente piscam ao aparecer. O número ao lado da aba diz quantos conceitos já existem.</li>
+  <li>Ao abrir um artigo com perguntas antigas, elas entram no grafo sozinhas.</li>
+</ul>
+<table>
+  <tr><th>Gesto</th><th>Efeito</th></tr>
+  <tr><td>Clicar num conceito</td><td>destaca as ligações e mostra embaixo o que você entendeu dele, com um link para cada pergunta de origem</td></tr>
+  <tr><td>Arrastar um conceito</td><td>reorganiza o desenho</td></tr>
+  <tr><td>Arrastar o fundo</td><td>move o grafo</td></tr>
+  <tr><td>Rodinha do mouse, + e −</td><td>aproxima e afasta</td></tr>
+  <tr><td>Botão de mira</td><td>enquadra tudo de novo</td></tr>
+</table>
+<h3>Notas</h3>
+<p><b>Gerar notas</b> cria, no seu cofre do Obsidian, uma nota do artigo (resumo no seu estilo, perguntas para se testar e flashcards) e uma nota para cada conceito, ligadas entre si para formar o grafo do Obsidian. A geração usa o grafo que você construiu como base. Leva de 1 a 3 minutos; <b>Abrir pasta</b> abre o cofre no Explorador.</p>
+
+<h2 class="quebra">6. Botões, teclado e fone</h2>
+<table>
+  <tr><th>Ação</th><th>Teclado</th><th>Fone Bluetooth</th><th>Mouse</th></tr>
+  <tr><td>Principal (perguntar / enviar / pular resposta)</td><td>Espaço</td><td>play/pause</td><td>botão lateral da frente</td></tr>
+  <tr><td>Perguntar</td><td>—</td><td>próxima faixa</td><td>—</td></tr>
+  <tr><td>Pausar / continuar</td><td>P</td><td>—</td><td>—</td></tr>
+  <tr><td>Cancelar</td><td>Esc</td><td>—</td><td>—</td></tr>
+  <tr><td>Trecho anterior</td><td>←</td><td>faixa anterior</td><td>botão lateral de trás</td></tr>
+  <tr><td>Próximo trecho</td><td>→</td><td>—</td><td>—</td></tr>
+  <tr><td>Repetir, Ideia, Marcar</td><td>R, I, M</td><td>—</td><td>—</td></tr>
+</table>
+<p>Tudo isso pode ser trocado em <b>Configurações → Botões</b>: clique em adicionar ao lado de uma ação e aperte a tecla ou o botão desejado. A SophIA detecta teclas, botões do mouse e comandos de mídia do fone. Para o fone funcionar, a aba da SophIA precisa ser a que está tocando áudio.</p>
+
+<h2>7. Configurações</h2>
+<table>
+  <tr><th>Aba</th><th>O que dá para ajustar</th></tr>
+  <tr><td>Voz</td><td>Vozes Microsoft Edge (grátis) ou ElevenLabs (mais natural, usa créditos). Voz do leitor e do tutor, ritmo, estabilidade e modelo da ElevenLabs. Pausa entre parágrafos e antes de seção. Sinais sonoros. Voltar à leitura sozinho depois da resposta.</td></tr>
+  <tr><td>Sua voz</td><td>Como sua fala vira texto: Whisper no seu computador (grátis) ou ElevenLabs Scribe (mesma chave da ElevenLabs). Modelo do Whisper e escolha do microfone.</td></tr>
+  <tr><td>Botões</td><td>Os atalhos da seção 6.</td></tr>
+  <tr><td>IA e notas</td><td>Provedor, modelo e esforço de cada tarefa (seção 8). Modo de leitura padrão, tamanho das respostas e pasta das notas (seu cofre do Obsidian).</td></tr>
+</table>
+<p>As chaves de API ficam só em <code>dados/config.json</code>, no seu computador. A tela mostra apenas os 4 últimos caracteres; deixar o campo vazio mantém a chave salva, e o botão Apagar a remove.</p>
+
+<h2>8. Conectar outras IAs</h2>
+<p>A SophIA usa IA em quatro tarefas, e cada uma pode ter seu próprio provedor, modelo e esforço. Configure em <b>Configurações → IA e notas</b> e use <b>Testar</b> para confirmar que a conexão funciona antes de usar.</p>
+<table>
+  <tr><th>Tarefa</th><th>Padrão</th><th>Observação</th></tr>
+  <tr><td>Preparo do roteiro</td><td>Gemini</td><td>a tarefa mais pesada; precisa ler o PDF</td></tr>
+  <tr><td>Tutor (perguntas)</td><td>Gemini</td><td>equilíbrio entre rapidez e qualidade</td></tr>
+  <tr><td>Notas finais</td><td>Gemini</td><td>uma chamada por artigo</td></tr>
+  <tr><td>Grafo ao vivo</td><td>Gemini</td><td>uma chamada curta por pergunta; um modelo pequeno basta</td></tr>
+</table>
+<p>No primeiro uso, a SophIA abre esta tela sozinha. Com o modelo em branco, o Gemini usa o Flash mais recente e o Claude por chave usa o Opus.</p>
+<p><b>Esforço</b> é quanto a IA "pensa" antes de responder. Mais esforço dá respostas mais cuidadosas, porém mais lentas e caras. Vazio usa o padrão do provedor.</p>
+
+<h3>Claude (chave API) — o caminho oficial</h3>
+<ol>
+  <li>Crie uma conta em <code>console.anthropic.com</code>, adicione créditos e gere uma chave em API Keys.</li>
+  <li>Cole no campo "Chave da API Anthropic" e salve.</li>
+  <li>Escolha "Claude (chave API)" na tarefa. Modelos: <code>claude-opus-5-5</code> (o mais capaz), <code>claude-sonnet-5-5</code> (equilíbrio), <code>claude-haiku-5-5</code> (rápido e barato, ótimo para o grafo). Esforço: low a max.</li>
+</ol>
+<p>Lê o PDF em anexo, com as figuras. Cobrado por uso.</p>
+
+<h3>Claude Code (assinatura, uso pessoal)</h3>
+<ol>
+  <li>Tenha o Claude Code instalado e com login feito na sua conta (rodar <code>claude</code> uma vez no terminal e entrar).</li>
+  <li>Escolha "Claude Code (assinatura, uso pessoal)". Modelos: <code>sonnet</code>, <code>opus</code>, <code>haiku</code>.</li>
+</ol>
+<p class="caixa aviso">A Anthropic não permite que programas de terceiros ofereçam o login da assinatura sem aprovação e indica a chave de API como caminho oficial. Este modo só executa o Claude Code que você mesmo instalou e logou; use por sua conta e risco, apenas para uso pessoal.</p>
+
+<h3>ChatGPT (Codex)</h3>
+<ol>
+  <li>Instale o Node.js e depois, no PowerShell: <code>npm install -g @openai/codex</code>.</li>
+  <li>Rode <code>codex</code> uma vez e escolha <b>Sign in with ChatGPT</b> para entrar com a sua assinatura Plus ou Pro.</li>
+  <li>Em IA e notas, escolha "ChatGPT (Codex)". Deixe o modelo vazio para o padrão ou digite um nome (por exemplo, <code>gpt-5</code>). Esforço: minimal a high.</li>
+</ol>
+<p>Recebe só o texto extraído do PDF; as figuras são explicadas pela legenda. A SophIA roda o Codex em modo somente leitura.</p>
+
+<h3>Gemini (chave API)</h3>
+<ol>
+  <li>Entre em <code>aistudio.google.com</code>, clique em <b>Get API key</b> e crie uma chave.</li>
+  <li>Cole a chave no campo "Chave do Gemini" e salve.</li>
+  <li>Escolha "Gemini (chave API)" na tarefa. A lista de modelos é carregada da sua conta; por exemplo, <code>gemini-2.5-flash</code> para rapidez ou um modelo Pro para qualidade.</li>
+</ol>
+<p>Recebe as páginas do PDF em anexo, com as figuras. Há um nível grátis com limites diários.</p>
+<p class="caixa aviso">O Gemini só entra por chave do AI Studio. Usar o login da assinatura Google One / Gemini em programas de terceiros é proibido pelos termos do Google. No nível grátis da chave, o Google pode usar o conteúdo enviado para melhorar os modelos; não envie material confidencial por ele.</p>
+
+<h3>OpenAI API ou modelo local</h3>
+<p><b>OpenAI API</b> (paga por uso, separada da assinatura do ChatGPT):</p>
+<ol>
+  <li>Crie uma chave em <code>platform.openai.com</code> → API keys e adicione créditos.</li>
+  <li>Mantenha o endereço <code>https://api.openai.com/v1</code>, cole a chave e escolha o modelo na lista.</li>
+</ol>
+<p><b>Modelo local</b> (grátis, nada sai do seu computador):</p>
+<ol>
+  <li>Abra o LM Studio, baixe um modelo e ligue o servidor local (aba Developer → Start Server).</li>
+  <li>Troque o endereço para <code>http://127.0.0.1:1234/v1</code> e deixe a chave vazia. Com Ollama, use <code>http://127.0.0.1:11434/v1</code>.</li>
+  <li>Escolha "OpenAI API / local" na tarefa e o modelo carregado.</li>
+</ol>
+<p>Os dois recebem só o texto extraído do PDF. Modelos locais pequenos funcionam bem para o grafo e às vezes para o tutor; para o preparo, prefira um modelo grande.</p>
+
+<h3>Qual escolher</h3>
+<table>
+  <tr><th>Situação</th><th>Sugestão</th></tr>
+  <tr><td>Quer gastar zero</td><td>Gemini grátis em tudo, ou modelo local</td></tr>
+  <tr><td>Quer a melhor qualidade</td><td>Claude por chave API no preparo e no tutor; Haiku no grafo</td></tr>
+  <tr><td>Bateu o limite do Claude</td><td>mude o preparo para Gemini ou Codex e mantenha o tutor no Claude</td></tr>
+  <tr><td>Artigo com muitas figuras</td><td>preparo no Claude ou no Gemini (os que veem a imagem)</td></tr>
+  <tr><td>Quer custo zero no grafo</td><td>grafo num modelo local do LM Studio</td></tr>
+</table>
+
+<h2>9. Custos e termos de uso</h2>
+<table>
+  <tr><th>Serviço</th><th>Custo</th></tr>
+  <tr><td>Claude por chave API</td><td>por uso</td></tr>
+  <tr><td>Claude / ChatGPT pela assinatura</td><td>sem custo extra; consome o limite do seu plano</td></tr>
+  <tr><td>Gemini, OpenAI API</td><td>por uso (Gemini tem nível grátis)</td></tr>
+  <tr><td>Modelo local</td><td>grátis</td></tr>
+  <tr><td>Voz Edge e Whisper</td><td>grátis</td></tr>
+  <tr><td>ElevenLabs</td><td>créditos por caractere (um artigo ≈ 30–40 mil) e por minuto de fala transcrita; o plano de entrada já inclui uso por API</td></tr>
+</table>
+<p class="caixa">A SophIA só usa os caminhos oficiais de cada empresa: chaves de API (Anthropic, Gemini, OpenAI) e os programas oficiais Claude Code e Codex CLI com o login que você mesmo faz neles. Ela não copia tokens, não se passa por outro programa e faz no máximo duas chamadas ao mesmo tempo, num ritmo de uso pessoal. Use-a só para você: não a publique na internet nem deixe outras pessoas usarem pela sua conta.</p>
+
+<h2>10. Problemas comuns</h2>
+<table>
+  <tr><th>Problema</th><th>O que fazer</th></tr>
+  <tr><td>A tela não mudou depois de uma atualização</td><td>Feche pelo botão Fechar, abra pelo atalho e aperte Ctrl+F5.</td></tr>
+  <tr><td>Primeiro uso: nenhuma IA responde</td><td>Configure uma chave em Configurações → IA e notas e use Testar.</td></tr>
+  <tr><td>"Claude Code não encontrado" ou erro de login</td><td>Rode <code>claude</code> no terminal e faça login de novo.</td></tr>
+  <tr><td>Testar falha com Gemini ou OpenAI</td><td>Confira a chave e o endereço; a mensagem de erro diz se é chave, limite ou modelo.</td></tr>
+  <tr><td>O som do fone fica abafado ao perguntar</td><td>O microfone do fone Bluetooth força o "modo chamada". Escolha o microfone do notebook em Sua voz.</td></tr>
+  <tr><td>Um botão do fone não funciona</td><td>Use a captura em Configurações → Botões para ver o que ele envia.</td></tr>
+  <tr><td>A primeira pergunta demora</td><td>É o Whisper carregando na memória; as seguintes são rápidas.</td></tr>
+  <tr><td>Algo deu errado e não sei o quê</td><td>Veja <code>dados/servidor.log</code> na pasta do projeto.</td></tr>
+</table>
+
+<h2 class="quebra">11. Apêndice: como funciona por dentro</h2>
+<p>Para quem quer entender a arquitetura. Nada aqui é necessário para usar a SophIA.</p>
+<h3>A.1 Visão geral</h3>
+<figure>
+<svg width="680" height="330" viewBox="0 0 680 330" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4f6d94"/></marker></defs>
+  <!-- navegador -->
+  <rect x="10" y="20" width="170" height="290" rx="8" fill="#eef4fb" stroke="#4f7cba"/>
+  <text x="95" y="42" text-anchor="middle" font-weight="700" font-size="13" fill="#23395b">Navegador</text>
+  <text x="95" y="58" text-anchor="middle" font-size="10" fill="#57606a">static/ (app.js)</text>
+  <g font-size="10.5" fill="#1f2328">
+    <rect x="25" y="72" width="140" height="34" rx="5" fill="#fff" stroke="#9fb6d6"/><text x="95" y="93" text-anchor="middle">Biblioteca e player</text>
+    <rect x="25" y="114" width="140" height="34" rx="5" fill="#fff" stroke="#9fb6d6"/><text x="95" y="135" text-anchor="middle">Microfone (grava)</text>
+    <rect x="25" y="156" width="140" height="44" rx="5" fill="#fff" stroke="#9fb6d6"/><text x="95" y="175" text-anchor="middle">Botões: teclado,</text><text x="95" y="190" text-anchor="middle">mouse, fone Bluetooth</text>
+    <rect x="25" y="208" width="140" height="34" rx="5" fill="#fff" stroke="#9fb6d6"/><text x="95" y="229" text-anchor="middle">Toca o áudio</text>
+    <rect x="25" y="250" width="140" height="44" rx="5" fill="#fff" stroke="#9fb6d6"/><text x="95" y="269" text-anchor="middle">Configurações</text><text x="95" y="284" text-anchor="middle">(chave, vozes, botões)</text>
+  </g>
+  <!-- servidor -->
+  <rect x="250" y="20" width="190" height="290" rx="8" fill="#f3f6ef" stroke="#5f8a4a"/>
+  <text x="345" y="42" text-anchor="middle" font-weight="700" font-size="13" fill="#2f4d22">Servidor local</text>
+  <text x="345" y="58" text-anchor="middle" font-size="10" fill="#57606a">app.py · 127.0.0.1:8740</text>
+  <g font-size="10.5" fill="#1f2328">
+    <rect x="265" y="72" width="160" height="34" rx="5" fill="#fff" stroke="#a9c49b"/><text x="345" y="93" text-anchor="middle">artigos.py — importa e prepara</text>
+    <rect x="265" y="114" width="160" height="34" rx="5" fill="#fff" stroke="#a9c49b"/><text x="345" y="135" text-anchor="middle">llm.py — fala com o Claude</text>
+    <rect x="265" y="156" width="160" height="44" rx="5" fill="#fff" stroke="#a9c49b"/><text x="345" y="175" text-anchor="middle">voz.py — texto↔voz</text><text x="345" y="190" text-anchor="middle">(Edge, ElevenLabs, Whisper)</text>
+    <rect x="265" y="208" width="160" height="34" rx="5" fill="#fff" stroke="#a9c49b"/><text x="345" y="229" text-anchor="middle">notas.py — camada de saber</text>
+    <rect x="265" y="250" width="160" height="44" rx="5" fill="#fff" stroke="#a9c49b"/><text x="345" y="269" text-anchor="middle">config.py</text><text x="345" y="284" text-anchor="middle">(dados/config.json)</text>
+  </g>
+  <!-- externos -->
+  <g font-size="10.5">
+    <rect x="510" y="30" width="160" height="56" rx="8" fill="#fbf3ea" stroke="#c2410c"/>
+    <text x="590" y="52" text-anchor="middle" font-weight="700" fill="#7c2d12">Claude Code (claude -p)</text>
+    <text x="590" y="70" text-anchor="middle" fill="#57606a">sua assinatura</text>
+    <rect x="510" y="102" width="160" height="56" rx="8" fill="#f6f1fb" stroke="#7c4dba"/>
+    <text x="590" y="124" text-anchor="middle" font-weight="700" fill="#4c1d95">Edge TTS (grátis)</text>
+    <text x="590" y="142" text-anchor="middle" fill="#57606a">ou ElevenLabs (chave)</text>
+    <rect x="510" y="174" width="160" height="56" rx="8" fill="#eef7f6" stroke="#2c8a7e"/>
+    <text x="590" y="196" text-anchor="middle" font-weight="700" fill="#134e4a">Whisper local</text>
+    <text x="590" y="214" text-anchor="middle" fill="#57606a">ou ElevenLabs Scribe</text>
+    <rect x="510" y="246" width="160" height="56" rx="8" fill="#f2f2f2" stroke="#6b7280"/>
+    <text x="590" y="268" text-anchor="middle" font-weight="700" fill="#374151">Disco: dados/ e cofre/</text>
+    <text x="590" y="286" text-anchor="middle" fill="#57606a">roteiros, áudios, notas</text>
+  </g>
+  <g stroke="#4f6d94" stroke-width="1.6" fill="none" marker-end="url(#s)">
+    <path d="M180 140 L248 140"/><path d="M248 170 L182 170"/>
+    <path d="M425 131 L508 70"/><path d="M425 178 L508 130"/><path d="M425 190 L508 200"/><path d="M425 260 L508 274"/>
+  </g>
+  <text x="214" y="132" text-anchor="middle" font-size="9.5" fill="#4f6d94">pedidos</text>
+  <text x="214" y="186" text-anchor="middle" font-size="9.5" fill="#4f6d94">áudio</text>
+</svg>
+<figcaption>Figura 1. O navegador só mostra e toca; o servidor faz o trabalho e conversa com o Claude e com os serviços de voz.</figcaption>
+</figure>
+
+<p>Por que um navegador, e não um programa de janela? Porque o navegador já sabe três coisas difíceis: gravar o microfone, tocar áudio com velocidade ajustável e receber os botões de mídia dos fones Bluetooth (a <i>Media Session API</i>, a mesma que permite pausar o YouTube pelo fone). Com isso o projeto inteiro fica em Python e JavaScript simples, sem instalar nada pesado.</p>
+
+<h3>A.2 O caminho de um artigo</h3>
+<figure>
+<svg width="680" height="135" viewBox="0 0 680 135" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4f6d94"/></marker></defs>
+  <g font-size="11">
+    <rect x="5" y="25" width="115" height="70" rx="8" fill="#eef4fb" stroke="#4f7cba"/><text x="62" y="52" text-anchor="middle" font-weight="700">1. Importar</text><text x="62" y="70" text-anchor="middle" font-size="9.5">PDF, texto ou link</text>
+    <rect x="145" y="25" width="115" height="70" rx="8" fill="#fbf3ea" stroke="#c2410c"/><text x="202" y="52" text-anchor="middle" font-weight="700">2. Preparar</text><text x="202" y="70" text-anchor="middle" font-size="9.5">Claude faz o roteiro</text>
+    <rect x="285" y="25" width="115" height="70" rx="8" fill="#f6f1fb" stroke="#7c4dba"/><text x="342" y="52" text-anchor="middle" font-weight="700">3. Ouvir</text><text x="342" y="70" text-anchor="middle" font-size="9.5">trecho a trecho</text>
+    <rect x="425" y="25" width="115" height="70" rx="8" fill="#eef7f6" stroke="#2c8a7e"/><text x="482" y="52" text-anchor="middle" font-weight="700">4. Perguntar</text><text x="482" y="70" text-anchor="middle" font-size="9.5">quantas vezes quiser</text>
+    <rect x="565" y="25" width="110" height="70" rx="8" fill="#f3f6ef" stroke="#5f8a4a"/><text x="620" y="52" text-anchor="middle" font-weight="700">5. Notas</text><text x="620" y="70" text-anchor="middle" font-size="9.5">resumo e grafo</text>
+  </g>
+  <g stroke="#4f6d94" stroke-width="1.6" marker-end="url(#a)"><path d="M120 60 L143 60"/><path d="M260 60 L283 60"/><path d="M400 60 L423 60"/><path d="M540 60 L563 60"/></g>
+  <path d="M482 95 C482 118 342 118 342 97" stroke="#2c8a7e" stroke-width="1.4" fill="none" stroke-dasharray="4 3" marker-end="url(#a)"/>
+  <text x="412" y="132" text-anchor="middle" font-size="9.5" fill="#2c8a7e">volta à leitura</text>
+</svg>
+<figcaption>Figura 2. As etapas 3 e 4 se alternam durante toda a escuta.</figcaption>
+</figure>
+
+<h3>Etapa 1 — Importar</h3>
+<p>Você arrasta o arquivo (ou cola um link) na Biblioteca. O servidor cria uma pasta própria para o artigo em <code>dados/artigos/&lt;data-hora-titulo&gt;/</code>, guarda o original e um <code>meta.json</code> com o estado do artigo: <i>novo → preparando → parcial → pronto</i> (ou <i>erro</i>). Links de páginas web são convertidos em texto limpo pela biblioteca <i>trafilatura</i>.</p>
+
+<h3>Etapa 2 — Preparar (o roteiro de palestra)</h3>
+<p>Ler um PDF literalmente seria cansativo: cabeçalhos, DOI, citações entre parênteses, referências. Por isso o Claude reescreve o artigo como <b>roteiro falado</b> antes da leitura. O servidor manda o PDF em lotes de <b>4 páginas</b>; o Claude abre essas páginas como imagens (por isso enxerga figuras e gráficos) e devolve linhas etiquetadas:</p>
+<table>
+<tr><th>Etiqueta</th><th>O que é</th></tr>
+<tr><td><code>TITULO</code>, <code>AUTORES</code></td><td>só no primeiro lote, para a abertura</td></tr>
+<tr><td><code>GLOSSARIO</code></td><td>conceitos-chave; viram a lista "Antes de ouvir" e ajudam o reconhecimento de voz</td></tr>
+<tr><td><code>SECAO</code></td><td>início de uma seção (gera uma pausa maior)</td></tr>
+<tr><td><code>FALA</code></td><td>um parágrafo para ser lido</td></tr>
+<tr><td><code>FIGURA</code></td><td>explicação falada de uma figura, com analogia ou imagem mental</td></tr>
+<tr><td><code>FIM_DO_CONTEUDO</code></td><td>o texto principal acabou: os lotes restantes (referências, apêndices) não são processados</td></tr>
+</table>
+<p>Cada lote leva junto o final do lote anterior, para o texto não "recomeçar" a cada quatro páginas. O roteiro é salvo a cada lote em <code>roteiro.json</code>, então <b>você já pode começar a ouvir depois do primeiro lote</b>, enquanto o resto é preparado. Há dois modos: <i>palestra</i> (recontado, mais fluido) e <i>fiel</i> (o texto do autor, só adaptado ao ouvido). Se o programa for fechado no meio, o preparo retoma sozinho na próxima abertura.</p>
+
+<h3>Etapa 3 — Ouvir</h3>
+<p>Cada <code>FALA</code> é um <b>trecho</b>. Quando o player precisa de um trecho, pede ao servidor, que gera o áudio na hora e o guarda em cache (<code>audio/</code>); o player já pede os dois próximos enquanto você ouve o atual, para não haver silêncio. Entre trechos há uma pausa curta, e entre seções uma pausa maior, como um palestrante respirando. A posição é salva continuamente: ao reabrir o artigo, ele continua de onde parou.</p>
+
+<h3>Etapa 4 — Perguntar</h3>
+<p>Detalhada na seção A.3, abaixo.</p>
+
+<h3>Etapa 5 — Notas (camada de conhecimento)</h3>
+<p>Ao clicar em "Gerar notas", o servidor junta o roteiro inteiro, <b>tudo o que você perguntou, as ideias que elaborou e os trechos marcados</b>, e o seu <code>perfil.md</code> (como você gosta de aprender). O Claude devolve uma nota do artigo e de 4 a 12 notas de conceito, gravadas no cofre do Obsidian:</p>
+<ul>
+<li><code>cofre/Artigos/&lt;título&gt;.md</code> — em uma frase, resumo no seu estilo, o que você perguntou e aprendeu, suas ideias, trechos marcados, mapa de conceitos (Mermaid), pontos para revisar, "Teste-se" e flashcards <code>pergunta::resposta</code>;</li>
+<li><code>cofre/Conceitos/&lt;conceito&gt;.md</code> — definição, o que você aprendeu e <code>[[links]]</code> para outros conceitos. Se o conceito já existe de outro artigo, a nota ganha uma nova seção "De [[Artigo]]", em vez de ser sobrescrita. É assim que o <b>grafo</b> do Obsidian cresce de artigo em artigo. Antes disso, durante a escuta, o grafo ao vivo da SophIA (seção 5) já foi juntando os conceitos das suas perguntas, e as notas partem dele.</li>
+</ul>
+
+<h3 >A.3 O que acontece quando você interrompe</h3>
+<figure>
+<svg width="680" height="250" viewBox="0 0 680 250" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4f6d94"/></marker>
+  <marker id="c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c2410c"/></marker></defs>
+  <g font-size="11" text-anchor="middle">
+    <rect x="10" y="40" width="100" height="44" rx="22" fill="#f6f1fb" stroke="#7c4dba"/><text x="60" y="66">lendo</text>
+    <rect x="145" y="40" width="100" height="44" rx="22" fill="#fdecec" stroke="#c0392b"/><text x="195" y="66">gravando</text>
+    <rect x="280" y="40" width="110" height="44" rx="22" fill="#fff8e6" stroke="#b7791f"/><text x="335" y="66">transcrevendo</text>
+    <rect x="425" y="40" width="100" height="44" rx="22" fill="#fff8e6" stroke="#b7791f"/><text x="475" y="66">pensando</text>
+    <rect x="560" y="40" width="110" height="44" rx="22" fill="#eef7f6" stroke="#2c8a7e"/><text x="615" y="62">tutor</text><text x="615" y="76" font-size="9">(resposta falada)</text>
+    <rect x="285" y="180" width="110" height="44" rx="22" fill="#f0f0f0" stroke="#6b7280"/><text x="340" y="206">pausado</text>
+  </g>
+  <g stroke="#4f6d94" stroke-width="1.5" fill="none" marker-end="url(#b)">
+    <path d="M110 62 L143 62"/><path d="M245 62 L278 62"/><path d="M390 62 L423 62"/><path d="M525 62 L558 62"/>
+    <path d="M615 84 C615 200 420 202 397 202"/>
+    <path d="M285 202 C120 202 60 140 60 86"/>
+  </g>
+  <g font-size="9.5" fill="#4f6d94" text-anchor="middle">
+    <text x="127" y="34">principal</text><text x="262" y="34">principal</text><text x="407" y="34">Whisper</text><text x="542" y="34">Claude</text>
+    <text x="560" y="226">fim da fala ou principal</text>
+    <text x="110" y="150" text-anchor="start">principal: continua</text><text x="110" y="163" text-anchor="start">2 s antes</text>
+  </g>
+  <g stroke="#c2410c" stroke-width="1.3" fill="none" stroke-dasharray="4 3" marker-end="url(#c)">
+    <path d="M195 84 L320 178"/><path d="M335 84 L335 178"/><path d="M475 84 L355 178"/><path d="M590 84 L375 180"/>
+  </g>
+  <text x="600" y="142" text-anchor="middle" font-size="10" fill="#c2410c" font-weight="700">Cancelar (Esc)</text>
+</svg>
+<figcaption>Figura 3. Estados do player. Setas azuis: o fluxo normal com o botão principal. Tracejado: Cancelar, que leva a "pausado" no mesmo trecho.</figcaption>
+</figure>
+<ol>
+<li><b>Você aperta o botão principal</b> (espaço, botão do fone, botão lateral do mouse…). A leitura pausa, toca um bipe curto e o microfone começa a gravar.</li>
+<li><b>Você aperta de novo</b> ao terminar de falar. O áudio vai para o servidor e é transcrito pelo Whisper local (ou pelo Scribe da ElevenLabs). O título e o glossário do artigo vão como dica, por isso termos técnicos do artigo saem escritos certo.</li>
+<li><b>O tutor recebe contexto</b>, não só a pergunta: o título, os conceitos-chave, a seção atual, o que tocou pouco antes, o trecho exato em que você parou e as últimas perguntas da sessão, além do artigo inteiro. Por isso ele entende "isso que ele acabou de dizer".</li>
+<li><b>A resposta volta falada</b>, com uma voz diferente da do leitor, para ficar claro quem está falando. Ela fica salva na conversa, ao lado, para ouvir de novo.</li>
+<li><b>Você aperta o principal</b> (ou espera terminar) e a leitura <b>continua 2 segundos antes</b> de onde parou, para você reencontrar o fio.</li>
+</ol>
+<div class="caixa"><b>Cancelar</b>: a tecla <code>Esc</code>, o botão vermelho "Cancelar" que aparece no painel durante a pergunta, ou qualquer botão que você associar em Configurações → Botões. Ele interrompe a fala do tutor, descarta uma gravação em andamento ou desiste de uma pergunta que ainda está sendo transcrita ou respondida. Uma pergunta cancelada antes da resposta <b>não entra</b> na conversa nem nas notas; uma resposta interrompida enquanto toca continua registrada, para você ouvir depois se quiser.</div>
+<p>Há também "Elaborar ideia" (tecla <code>I</code>): em vez de pergunta, você fala uma ideia sua, e o tutor diz o que se sustenta, o que falta e sugere a próxima pergunta. E "Marcar" (tecla <code>M</code>) guarda o trecho como importante para as notas.</p>
+
+
+
+
+</body>
+</html>
