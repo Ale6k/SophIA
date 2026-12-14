@@ -354,3 +354,15 @@ body[data-estado="lendo"] .seg:not(.atual):hover, body[data-estado="tutor"] .seg
 .seg.atual { box-shadow: 0 1px 0 var(--linha), 0 8px 24px -14px rgba(0,0,0,.25); }
 .seg.secao { display: flex; align-items: center; gap: .8rem; }
 .seg.secao::after { content: ""; flex: 1; height: 1px; background: var(--linha); }
+
+/* biblioteca que oculta e expande */
+.titulo-recolher { display: flex; align-items: center; gap: .55rem; width: 100%; padding: .35rem .5rem; margin: 0 -.5rem .9rem;
+  background: none; border: 0; border-radius: var(--raio-p); color: inherit; cursor: pointer; text-align: left; }
+.titulo-recolher:hover { background: var(--papel); }
+.titulo-recolher h2 { margin: 0; }
+.titulo-recolher .seta { width: 1.3em; height: 1.3em; color: var(--sutil); transition: transform .2s; }
+.titulo-recolher .contador:not(:empty) { font: 600 .78rem var(--sans); padding: .1rem .5rem; border-radius: 99px;
+  background: var(--destaque-claro); color: var(--destaque); }
+.dica-recolher { margin-left: auto; font-size: .85rem; color: var(--sutil); }
+.biblioteca.fechada .seta { transform: rotate(-90deg); }
+.biblioteca.fechada #lista-artigos { display: none; }

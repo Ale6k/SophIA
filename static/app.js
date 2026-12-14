@@ -80,6 +80,7 @@ async function abrirBiblioteca() {
 async function carregarLista() {
   const itens = await api("/api/artigos");
   const el = $("#lista-artigos");
+  $("#biblioteca-contador").textContent = itens.length || "";
   if (!itens.length) { el.innerHTML = `<p class="sutil">Nenhum artigo ainda.</p>`; return; }
   el.innerHTML = itens.map(m => {
     const estados = { novo: "na fila", preparando: "preparando…", parcial: `preparando ${m.progresso}`,
@@ -1260,3 +1261,14 @@ function detalheNo(id) {
   });
   new ResizeObserver(() => { grafo.ajustar = true; desenharGrafo(); }).observe(svg);
 })();
+
+// ------------------------------------------------------------------ biblioteca recolhível
+function recolherBiblioteca(fechada) {
+  $("#biblioteca").classList.toggle("fechada", fechada);
+  $("#recolher-biblioteca").setAttribute("aria-expanded", String(!fechada));
+  $("#dica-recolher").textContent = fechada ? "mostrar" : "ocultar";
+  localStorage.setItem("biblioteca-fechada", fechada ? "1" : "");
+}
+recolherBiblioteca(!!localStorage.getItem("biblioteca-fechada"));
+$("#recolher-biblioteca").addEventListener("click",
+  () => recolherBiblioteca(!$("#biblioteca").classList.contains("fechada")));

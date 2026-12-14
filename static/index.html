@@ -33,6 +33,7 @@
   <symbol id="i-notas" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></symbol>
   <symbol id="i-ampliar" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></symbol>
   <symbol id="i-reduzir" viewBox="0 0 24 24"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></symbol>
+  <symbol id="i-seta" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
   <symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-menos" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
   <symbol id="i-centro" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></symbol>
@@ -67,8 +68,12 @@
       <button class="botao" id="importar-url">Importar link</button>
     </div>
   </section>
-  <section>
-    <h2>Biblioteca</h2>
+  <section class="biblioteca" id="biblioteca">
+    <button type="button" class="titulo-recolher" id="recolher-biblioteca" aria-expanded="true" aria-controls="lista-artigos">
+      <svg class="ic seta"><use href="#i-seta"/></svg>
+      <h2>Biblioteca</h2><span class="contador" id="biblioteca-contador"></span>
+      <span class="dica-recolher" id="dica-recolher">ocultar</span>
+    </button>
     <div id="lista-artigos" class="lista"></div>
   </section>
 </main>

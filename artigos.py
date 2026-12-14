@@ -116,9 +116,28 @@ def importar_arquivo(nome: str, conteudo: bytes, modo: str) -> dict:
 
 
 def importar_url(url: str, modo: str) -> dict:
+    import re
+    import urllib.request
+
     import trafilatura
 
-    html = trafilatura.fetch_url(url)
+    url = url.strip()
+    # arXiv: a página /abs/ só tem o resumo; o artigo inteiro está no PDF
+    url = re.sub(r"arxiv\.org/abs/", "arxiv.org/pdf/", url)
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (SophIA)"})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            tipo_conteudo = r.headers.get("Content-Type", "")
+            dados = r.read()
+    except Exception as e:
+        raise ValueError(f"Não consegui baixar o link ({e}).") from e
+    if dados[:5] == b"%PDF-" or "application/pdf" in tipo_conteudo:
+        nome = url.rstrip("/").rsplit("/", 1)[-1].split("?")[0] or "artigo"
+        m = importar_arquivo(nome if nome.lower().endswith(".pdf") else nome + ".pdf", dados, modo)
+        m["fonte"] = url
+        gravar_json(pasta(m["id"]) / "meta.json", m)
+        return m
+    html = dados.decode("utf-8", errors="replace") or trafilatura.fetch_url(url)
     if not html:
         raise ValueError("Não consegui baixar a página.")
     texto = trafilatura.extract(html, include_comments=False, favor_precision=True) or ""
@@ -270,6 +289,8 @@ def preparar(aid: str) -> None:
             p = interpretar(saida)
             if i == 0:
                 rt["titulo"] = p["titulo"] or rt["titulo"]
+                if p["titulo"]:
+                    salvar_meta(aid, titulo=p["titulo"])
                 rt["autores"] = p["autores"]
                 rt["glossario"] = p["glossario"]
                 rt["segmentos"].append({"tipo": "intro", "secao": "", "texto": _intro(rt)})
