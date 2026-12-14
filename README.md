@@ -9,6 +9,8 @@ perguntas para se testar e flashcards).
 graph of what you learned and export Obsidian notes. Interface in Brazilian Portuguese; papers in
 any language are read in pt-BR.*
 
+![O player: o trecho atual em destaque, controles e a conversa com o tutor](docs/prints/player-escuro.png)
+
 - Importa PDF, TXT, MD ou o link de uma página. A IA reescreve o artigo como roteiro falado:
   tira referências e rodapés, descreve figuras, lê equações por extenso, traduz para pt-BR.
 - Voz grátis (Microsoft Edge) ou ElevenLabs. Sua fala é transcrita no seu computador (Whisper)
@@ -16,6 +18,14 @@ any language are read in pt-BR.*
 - O tutor conhece o artigo inteiro: pode resumir, adiantar a conclusão ou aprofundar um trecho.
 - Controle por teclado, mouse ou botões do fone Bluetooth.
 - Tudo roda no seu computador; o navegador é só a tela.
+
+| Grafo do que você aprendeu | Tema claro |
+|---|---|
+| ![Grafo ao vivo com um conceito selecionado](docs/prints/grafo.png) | ![Player no tema claro](docs/prints/player-claro.png) |
+
+![Biblioteca e importação de artigos](docs/prints/biblioteca.png)
+
+*Os prints usam um artigo de demonstração fictício.*
 
 O manual completo, com todas as funções, está em [`docs/SophIA-manual.pdf`](docs/SophIA-manual.pdf).
 
