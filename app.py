@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 import sys
 import threading
 import time
@@ -15,6 +16,8 @@ from fastapi.staticfiles import StaticFiles  # noqa: E402
 
 import artigos  # noqa: E402
 import config  # noqa: E402
+import exportar  # noqa: E402
+import idiomas  # noqa: E402
 import llm  # noqa: E402
 import grafo
 import notas  # noqa: E402
@@ -22,7 +25,6 @@ import voz  # noqa: E402
 
 PORTA = int(os.environ.get("PORT") or 8740)
 app = FastAPI(title="SophIA")
-_locks_audio: dict[str, threading.Lock] = {}
 
 
 def _erro(e: Exception, status: int = 400):
@@ -50,7 +52,7 @@ def _sair(motivo: str = "botão Fechar") -> None:
 
 # Presença das abas: se todas as abas da SophIA forem fechadas, o servidor se encerra sozinho
 # (depois de uma folga, para um recarregar de página não derrubar nada), a não ser que esteja
-# preparando um artigo ou gerando notas.
+# preparando um artigo, gerando notas ou montando o MP3.
 _abas: dict[str, float] = {}
 _abas_lock = threading.Lock()
 _ultima_aba = 0.0
@@ -80,7 +82,7 @@ def _vigia() -> None:
                 if agora - t > SEM_SINAL:
                     _abas.pop(a)
             vazio = not _abas and _ultima_aba and agora - _ultima_aba > FOLGA_FECHADA
-        if vazio and not artigos.preparando_algum() and not llm.ocupado():
+        if vazio and not artigos.preparando_algum() and not llm.ocupado() and not exportar._rodando:
             _sair("todas as abas foram fechadas")
 
 
@@ -179,10 +181,16 @@ def eleven_vozes():
         _erro(e)
 
 
+@app.get("/api/idiomas")
+def lista_idiomas():
+    return idiomas.lista()
+
+
 @app.get("/api/edge/vozes")
-def edge_vozes():
+def edge_vozes(idioma: str = idiomas.PADRAO):
     try:
-        return voz.edge_vozes()
+        return {"vozes": voz.edge_vozes(idiomas.prefixo_vozes(idioma)),
+                "padrao": idiomas.vozes_edge(config.carregar(), idioma)}
     except Exception as e:
         _erro(e, 502)
 
@@ -190,9 +198,11 @@ def edge_vozes():
 @app.post("/api/voz/amostra")
 def amostra(dados: dict = Body(default={})):
     cfg = config.carregar()
+    if dados.get("vozes"):                     # vozes ainda não salvas, escolhidas na tela
+        cfg["tts"]["edge_vozes"] = {**cfg["tts"].get("edge_vozes", {}), **dados["vozes"]}
+    cfg = idiomas.cfg_para(cfg, dados.get("idioma"))
     papel = dados.get("papel", "leitor")
-    texto = ("Olá. Vamos estudar este artigo juntos, com calma. Quando quiser, é só me "
-             "interromper e perguntar.")
+    texto = idiomas.amostra(dados.get("idioma"))
     destino = config.DADOS / "amostras" / f"{voz.chave_cache(texto, cfg, papel)}.mp3"
     if not destino.exists():
         try:
@@ -209,13 +219,16 @@ def listar():
 
 
 @app.post("/api/artigos")
-def importar(arquivo: UploadFile | None = File(None), url: str = Form(""), modo: str = Form("")):
-    modo = modo or config.carregar()["llm"]["modo_leitura"]
+def importar(arquivo: UploadFile | None = File(None), url: str = Form(""), modo: str = Form(""),
+             idioma: str = Form("")):
+    cfg = config.carregar()
+    modo = modo or cfg["llm"]["modo_leitura"]
+    idioma = idiomas.valido(idioma or cfg["llm"].get("idioma_conteudo"))
     try:
         if arquivo is not None and arquivo.filename:
-            return artigos.importar_arquivo(arquivo.filename, arquivo.file.read(), modo)
+            return artigos.importar_arquivo(arquivo.filename, arquivo.file.read(), modo, idioma)
         if url.strip():
-            return artigos.importar_url(url.strip(), modo)
+            return artigos.importar_url(url.strip(), modo, idioma)
     except Exception as e:
         _erro(e)
     _erro(ValueError("Envie um arquivo ou uma URL."))
@@ -226,19 +239,37 @@ def abrir(aid: str):
     m = artigos.meta(aid)
     if not m:
         _erro(ValueError("Artigo não encontrado"), 404)
+    if (m.get("mp3") or {}).get("estado") in ("gerando", "juntando") and not exportar.rodando(aid):
+        m["mp3"] = {}                          # a SophIA foi fechada no meio da geração
+    elif (m.get("mp3") or {}).get("estado") == "pronto":
+        m["mp3"]["atual"] = exportar.atual(aid)   # o roteiro ou a voz mudaram desde então?
     return {"meta": m, "roteiro": artigos.roteiro(aid), "sessao": artigos.sessao(aid)}
 
 
 @app.delete("/api/artigos/{aid}")
 def remover(aid: str):
-    artigos.remover(aid)
+    exportar.cancelar(aid)
+    artigos.remover(aid)                       # também interrompe o preparo, se estiver rodando
     return {"ok": True}
+
+
+@app.post("/api/artigos/{aid}/pausar")
+def pausar_preparo(aid: str):
+    """Para o preparo na hora. O que já ficou pronto fica salvo; /preparar continua dali."""
+    return {"pausado": artigos.pausar(aid)}
 
 
 @app.post("/api/artigos/{aid}/preparar")
 def repreparar(aid: str, dados: dict = Body(default={})):
     if dados.get("modo"):
+        if dados["modo"] != artigos.meta(aid).get("modo"):
+            artigos.descartar_preparo(aid)     # outro modo: o roteiro salvo não serve mais
         artigos.salvar_meta(aid, modo=dados["modo"])
+    if dados.get("idioma"):
+        idioma = idiomas.valido(dados["idioma"])
+        if idioma != artigos.idioma_de(artigos.meta(aid)):
+            artigos.descartar_preparo(aid)     # outro idioma: o roteiro precisa ser refeito
+        artigos.salvar_meta(aid, idioma=idioma)
     return {"iniciado": artigos.preparar_em_segundo_plano(aid)}
 
 
@@ -248,33 +279,52 @@ def posicao(aid: str, dados: dict = Body(...)):
     return {"ok": True}
 
 
-def _texto_falado(seg: dict) -> str:
-    return f"{seg['texto']}." if seg["tipo"] == "secao" else seg["texto"]
-
-
 @app.get("/api/artigos/{aid}/audio/{n}")
 def audio_trecho(aid: str, n: int):
     cfg = config.carregar()
     segs = artigos.roteiro(aid)["segmentos"]
     if not 0 <= n < len(segs):
         _erro(ValueError("Trecho inexistente"), 404)
-    texto = _texto_falado(segs[n])
-    destino = artigos.pasta(aid) / "audio" / f"{n:04d}-{voz.chave_cache(texto, cfg, 'leitor')}.mp3"
-    with _locks_audio.setdefault(str(destino), threading.Lock()):
-        if not destino.exists():
-            ant = segs[n - 1]["texto"] if n > 0 else ""
-            seg = segs[n + 1]["texto"] if n + 1 < len(segs) else ""
-            try:
-                voz.falar(texto, destino, cfg, "leitor", ant, seg)
-            except Exception as e:
-                _erro(e, 502)
+    try:
+        destino = exportar.garantir_trecho(aid, n, cfg, segs)
+    except Exception as e:
+        _erro(e, 502)
     return FileResponse(destino, media_type="audio/mpeg")
+
+
+# ---------------------------------------------------------------- MP3 do artigo inteiro
+@app.get("/api/artigos/{aid}/mp3/estimativa")
+def mp3_estimativa(aid: str):
+    return exportar.estimativa(aid)
+
+
+@app.post("/api/artigos/{aid}/mp3")
+def mp3_gerar(aid: str):
+    if not artigos.roteiro(aid)["segmentos"]:
+        _erro(ValueError("O roteiro ainda não tem nenhum trecho."))
+    return {"iniciado": exportar.iniciar(aid)}
+
+
+@app.post("/api/artigos/{aid}/mp3/cancelar")
+def mp3_cancelar(aid: str):
+    exportar.cancelar(aid, esperar=False)
+    return {"ok": True}
+
+
+@app.get("/api/artigos/{aid}/mp3")
+def mp3_baixar(aid: str):
+    arq = exportar._destino(aid)
+    if not arq.exists():
+        _erro(ValueError("O MP3 ainda não foi gerado."), 404)
+    titulo = artigos.roteiro(aid).get("titulo") or artigos.meta(aid).get("titulo") or "artigo"
+    nome = re.sub(r'[\\/:*?"<>|]+', "", titulo).strip()[:90].strip(" .") or "artigo"
+    return FileResponse(arq, media_type="audio/mpeg", filename=f"{nome}.mp3")
 
 
 # ---------------------------------------------------------------- perguntas e ideias
 @app.post("/api/artigos/{aid}/transcrever")
 def transcrever(aid: str, audio: UploadFile = File(...)):
-    cfg = config.carregar()
+    cfg = exportar.cfg_artigo(aid)              # transcreve no idioma do artigo
     rt = artigos.roteiro(aid)
     dica = rt["titulo"] + ". " + ", ".join(g["termo"] for g in rt["glossario"])
     try:
@@ -296,22 +346,16 @@ def perguntar(aid: str, dados: dict = Body(...)):
     segs = rt["segmentos"]
     perto = "\n".join(s["texto"] for s in segs[max(0, n - 3):n])
     atual = segs[n]["texto"] if 0 <= n < len(segs) else ""
-    glossario = "; ".join(f"{g['termo']}: {g['explicacao']}" for g in rt["glossario"])
-    completo = _artigo_inteiro(segs, n)
     situacao = ("O roteiro do artigo está completo." if rt.get("completo") else
-                "Atenção: o artigo ainda está sendo preparado; abaixo está só a parte já pronta.")
-    prompt = f"""Perfil de aprendizagem da pessoa:
-{config.perfil() or '(não informado)'}
+                "Atenção: o artigo ainda está sendo preparado; o texto acima é só a parte já pronta.")
+    # Tudo o que é igual em todas as perguntas (perfil, artigo inteiro) vai no prompt de sistema,
+    # e só o que muda vai na pergunta. Assim o provedor lê o artigo do cache a partir da segunda
+    # pergunta, em vez de pagar por ele inteiro toda vez.
+    prompt = f"""{situacao}
 
-Artigo: {rt['titulo']} ({rt.get('autores', '')})
-Conceitos-chave do artigo: {glossario or '(não listados)'}
-Seção atual: {segs[n].get('secao', '') if 0 <= n < len(segs) else ''}
-
-ARTIGO INTEIRO (versão adaptada para áudio). {situacao}
-Os trechos marcados [JÁ OUVIDO] vieram antes do ponto atual; [AINDA NÃO OUVIDO], depois.
-<<<
-{completo}
->>>
+Posição da escuta: a pessoa está no trecho [{n}] (seção: \
+{segs[n].get('secao', '') if 0 <= n < len(segs) else ''}). Os trechos com número menor que {n} \
+já foram ouvidos; os com número maior ainda não.
 
 O que foi ouvido pouco antes:
 {perto}
@@ -326,11 +370,14 @@ Conversa até aqui nesta sessão:
 
 Responda em no máximo {cfg['llm']['palavras_resposta']} palavras, a menos que o pedido seja para \
 aprofundar ou para um resumo geral do artigo (aí use até o triplo)."""
+    uso: dict = {}
     try:
-        resposta = llm.gerar("tutor", prompt, llm.SISTEMA_TUTOR, cfg=cfg, cwd=artigos.pasta(aid),
-                             timeout=300)
+        resposta = llm.gerar("tutor", prompt, _sistema_tutor(rt, artigos.idioma_de(artigos.meta(aid))), cfg=cfg, cwd=artigos.pasta(aid),
+                             timeout=300, uso=uso)
     except Exception as e:
         _erro(e, 502)
+    finally:
+        artigos.registrar_uso(aid, "tutor", uso)
     if pid and pid in CANCELADAS:
         CANCELADAS.discard(pid)
         return {"cancelada": True}
@@ -340,7 +387,7 @@ aprofundar ou para um resumo geral do artigo (aí use até o triplo)."""
     destino = artigos.pasta(aid) / "respostas" / f"{ev['n']:03d}.mp3"
     erro_voz = ""
     try:
-        voz.falar(resposta, destino, cfg, "tutor")
+        voz.falar(resposta, destino, exportar.cfg_artigo(aid, cfg), "tutor")
     except Exception as e:
         erro_voz = str(e)
     return {"evento": ev, "audio": f"/api/artigos/{aid}/resposta/{ev['n']}" if not erro_voz else "",
@@ -358,8 +405,9 @@ def cancelar_pergunta(aid: str, dados: dict = Body(...)):
     return {"ok": True}
 
 
-def _artigo_inteiro(segs: list[dict], n: int, limite: int = 120_000) -> str:
-    """Todo o roteiro, com marcas de onde a pessoa está. Corta no meio se for enorme."""
+def _artigo_inteiro(segs: list[dict], limite: int = 120_000) -> str:
+    """Todo o roteiro, com cada trecho numerado. Não depende de onde a pessoa está, para o
+    texto ser idêntico entre perguntas (e o cache valer). Corta no meio se for enorme."""
     linhas, secao = [], None
     for i, s in enumerate(segs):
         if s["tipo"] == "intro":
@@ -367,12 +415,28 @@ def _artigo_inteiro(segs: list[dict], n: int, limite: int = 120_000) -> str:
         if s.get("secao") and s["secao"] != secao:
             secao = s["secao"]
             linhas.append(f"\n## {secao}")
-        marca = "[TRECHO ATUAL]" if i == n else ("[JÁ OUVIDO]" if i < n else "[AINDA NÃO OUVIDO]")
-        linhas.append(f"{marca} {s['texto']}")
+        linhas.append(f"[{i}] {s['texto']}")
     texto = "\n".join(linhas)
     if len(texto) > limite:
         texto = texto[:limite // 2] + "\n[...trecho omitido por tamanho...]\n" + texto[-limite // 2:]
     return texto
+
+
+def _sistema_tutor(rt: dict, idioma: str = idiomas.PADRAO) -> str:
+    glossario = "; ".join(f"{g['termo']}: {g['explicacao']}" for g in rt["glossario"])
+    return f"""{llm.prompt(llm.SISTEMA_TUTOR, idiomas.nome(idioma))}
+
+Perfil de aprendizagem da pessoa:
+{config.perfil() or '(não informado)'}
+
+Artigo: {rt['titulo']} ({rt.get('autores', '')})
+Conceitos-chave do artigo: {glossario or '(não listados)'}
+
+ARTIGO INTEIRO (versão adaptada para áudio). Cada trecho começa pelo seu número entre \
+colchetes; a pergunta diz em que número a pessoa está.
+<<<
+{_artigo_inteiro(rt["segmentos"])}
+>>>"""
 
 
 @app.get("/api/artigos/{aid}/resposta/{n}")

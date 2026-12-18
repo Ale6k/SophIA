@@ -139,6 +139,7 @@ code { font: .88em Consolas, "Cascadia Mono", monospace; background: var(--fundo
 @media (max-width: 920px) { .colunas { grid-template-columns: 1fr; } .lateral { position: static !important; max-height: none !important; } }
 .leitura { min-width: 0; max-width: 90ch; width: 100%; margin-inline: auto; }
 .cabeca-artigo { margin-bottom: 1.2rem; }
+.aviso .remover { margin-left: .25rem; }
 .aviso { background: var(--leitura); border-radius: var(--raio-p); padding: .55rem .85rem; }
 #glossario { margin-bottom: 1.4rem; padding: .85rem 1.1rem; }
 #glossario summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; align-items: center; gap: .5rem; }
@@ -203,6 +204,12 @@ code { font: .88em Consolas, "Cascadia Mono", monospace; background: var(--fundo
 .acoes-secundarias { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
 .acoes-secundarias .botao { padding: .45rem .3rem; font-size: .84rem; }
 .velocidade span { display: flex; justify-content: space-between; }
+.idioma-artigo { display: inline-flex; align-items: center; gap: .4rem; margin: 0 0 .4rem; }
+.idioma-artigo select { padding: .15rem .4rem; font-size: .85rem; width: auto; }
+.mp3 { display: flex; flex-direction: column; gap: .35rem; }
+.mp3 .botao { display: flex; justify-content: center; align-items: center; gap: .45rem; width: 100%; text-decoration: none; }
+.mp3 #mp3-estado { margin: 0; text-align: center; }
+.mp3 #mp3-estado:empty { display: none; }
 .botao.cancelar { display: block; width: 100%; background: transparent; color: var(--gravar); border: 1px solid var(--gravar); }
 .botao.cancelar:hover { background: var(--gravar); color: #fff; }
 .botao.cancelar.oculto { display: none; }
@@ -339,6 +346,7 @@ details summary { cursor: pointer; }
 .painel-largo .controle { flex-direction: row; flex-wrap: wrap; align-items: center; gap: .6rem; padding: .7rem 1rem; }
 .painel-largo .controle .estado, .painel-largo .controle .rotulo-pausa, .painel-largo .controle .separador,
 .painel-largo .controle .dica, .painel-largo .controle .acoes-secundarias, .painel-largo .controle .velocidade,
+.painel-largo .controle .mp3,
 .painel-largo .controle #progresso-texto { display: none; }
 .painel-largo .controle .transporte { margin: 0; gap: .5rem; }
 .painel-largo .controle .tocar { width: 3rem; height: 3rem; }

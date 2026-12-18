@@ -12,6 +12,7 @@ import threading
 
 import artigos
 import config
+import idiomas
 import llm
 
 SISTEMA_GRAFO = """Você extrai, de uma troca entre uma pessoa estudando um artigo e um tutor, \
@@ -69,14 +70,20 @@ Resposta do tutor: {ev['resposta']}
 
 Liste de 1 a 5 conceitos que esta troca ensinou ou esclareceu, e as ligações entre eles \
 (e com conceitos que já existem). Se um conceito já existe na lista, use exatamente o mesmo nome. \
-Nomes curtos (1 a 4 palavras), em português. "resumo": uma frase sobre o que a pessoa entendeu \
+Nomes curtos (1 a 4 palavras), em {{idioma}}. "resumo": uma frase sobre o que a pessoa entendeu \
 desse conceito nesta troca. "rel": verbo curto (ex.: "causa", "depende de", "é parte de").
 
 Formato:
 {{"conceitos": [{{"nome": "...", "resumo": "..."}}],
  "ligacoes": [{{"de": "...", "para": "...", "rel": "..."}}]}}"""
-    dados = _json(llm.gerar("grafo", prompt, SISTEMA_GRAFO, cfg=cfg, cwd=artigos.pasta(aid),
-                            timeout=180))
+    prompt = llm.prompt(prompt, idiomas.nome(artigos.idioma_de(artigos.meta(aid))))
+    uso: dict = {}
+    try:
+        saida = llm.gerar("grafo", prompt, SISTEMA_GRAFO, cfg=cfg, cwd=artigos.pasta(aid),
+                          timeout=180, uso=uso)
+    finally:
+        artigos.registrar_uso(aid, "grafo", uso)
+    dados = _json(saida)
     por_chave = {_chave(n["rotulo"]): k for k, n in g["nos"].items()}
 
     def no(nome: str) -> str:

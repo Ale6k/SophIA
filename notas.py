@@ -7,6 +7,7 @@ from datetime import datetime
 import artigos
 import config
 import grafo
+import idiomas
 import llm
 
 
@@ -97,8 +98,13 @@ Use [[Nome do Conceito]] sempre que citar um conceito que tenha nota.
 sobre ele neste artigo; relações com outros conceitos usando [[links]]. Sem título H1.)
 
 <<<FIM>>>"""
-    saida = llm.gerar("notas", prompt, llm.SISTEMA_NOTAS, cfg=cfg, cwd=d,
-                      timeout=900, max_tokens=32000)
+    uso: dict = {}
+    try:
+        idioma = idiomas.nome(artigos.idioma_de(artigos.meta(aid)))
+        saida = llm.gerar("notas", prompt, llm.prompt(llm.SISTEMA_NOTAS, idioma), cfg=cfg, cwd=d,
+                          timeout=900, max_tokens=32000, uso=uso)
+    finally:
+        artigos.registrar_uso(aid, "notas", uso)
     (d / "saida_notas.md").write_text(saida, encoding="utf-8")
 
     resumo, conceitos = None, []

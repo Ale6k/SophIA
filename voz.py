@@ -37,11 +37,12 @@ def chave_cache(texto: str, cfg: dict, papel: str) -> str:
 
 
 def falar(texto: str, destino: Path, cfg: dict, papel: str = "leitor",
-          anterior: str = "", seguinte: str = "") -> None:
+          anterior: str = "", seguinte: str = "", tentativas: int = 3) -> None:
     destino.parent.mkdir(parents=True, exist_ok=True)
-    tmp = destino.with_suffix(".part")
+    # cada chamada usa o seu .part: duas gerações do mesmo trecho (player e MP3) não se atrapalham
+    tmp = destino.with_name(f"{destino.stem}.{threading.get_ident()}.part")
     ultimo = None
-    for tentativa in range(3):
+    for tentativa in range(tentativas):
         try:
             if usa_eleven(cfg):
                 _eleven_tts(texto, tmp, cfg, papel, anterior, seguinte)
@@ -51,9 +52,11 @@ def falar(texto: str, destino: Path, cfg: dict, papel: str = "leitor",
             return
         except ErroVoz:
             raise
-        except Exception as e:
+        except Exception as e:             # o serviço de voz às vezes derruba a conexão
             ultimo = e
-            time.sleep(1.5 * (tentativa + 1))
+            if tentativa + 1 < tentativas:
+                time.sleep(min(1.5 * (tentativa + 1), 6))
+    tmp.unlink(missing_ok=True)
     raise ErroVoz(f"Falha ao gerar a voz: {ultimo}")
 
 
@@ -124,16 +127,36 @@ def eleven_vozes(chave: str) -> list[dict]:
 _cache_edge: list[dict] | None = None
 
 
-def edge_vozes() -> list[dict]:
+def _todas_edge() -> list[dict]:
+    """Lista de vozes do Edge. O serviço às vezes derruba a conexão: tenta algumas vezes e,
+    se falhar, usa a última lista salva em disco."""
     global _cache_edge
     if _cache_edge is None:
+        import json
+
+        import config
         import edge_tts
 
-        todas = asyncio.run(edge_tts.list_voices())
-        _cache_edge = [{"id": v["ShortName"], "nome": v["ShortName"].split("-", 2)[-1],
-                        "descricao": f'{v.get("Gender", "")}, {v["Locale"]}'}
-                       for v in todas if v["Locale"].startswith("pt-")]
+        salvo = config.DADOS / "vozes_edge.json"
+        for tentativa in range(4):
+            try:
+                _cache_edge = asyncio.run(edge_tts.list_voices())
+                salvo.write_text(json.dumps(_cache_edge, ensure_ascii=False), encoding="utf-8")
+                break
+            except Exception:
+                time.sleep(1.5 * (tentativa + 1))
+        else:
+            if not salvo.exists():
+                raise ErroVoz("Não consegui obter a lista de vozes do Edge. Tente de novo.")
+            _cache_edge = json.loads(salvo.read_text(encoding="utf-8"))
     return _cache_edge
+
+
+def edge_vozes(prefixo: str = "pt-") -> list[dict]:
+    """Vozes do Edge de um idioma (prefixo do Locale, como "pt-BR" ou "en-")."""
+    return [{"id": v["ShortName"], "nome": v["ShortName"].split("-", 2)[-1],
+             "descricao": f'{v.get("Gender", "")}, {v["Locale"]}'}
+            for v in _todas_edge() if v["Locale"].startswith(prefixo)]
 
 
 # ---------------------------------------------------------------- fala → texto
@@ -175,7 +198,7 @@ def transcrever(dados: bytes, cfg: dict, dica: str = "") -> str:
         if not chave:
             raise ErroVoz("Configure a chave da ElevenLabs para usar o Scribe.")
         r = httpx.post(f"{ELEVEN}/speech-to-text", headers={"xi-api-key": chave},
-                       data={"model_id": s["eleven_modelo"], "language_code": "por"},
+                       data={"model_id": s["eleven_modelo"], "language_code": s.get("idioma") or "pt"},
                        files={"file": ("fala.webm", dados, "audio/webm")}, timeout=120)
         if r.status_code != 200:
             raise ErroVoz(f"ElevenLabs Scribe recusou ({r.status_code}): {_detalhe(r)}")
@@ -185,6 +208,6 @@ def transcrever(dados: bytes, cfg: dict, dica: str = "") -> str:
         return ""
     modelo = _whisper(s["whisper_modelo"])
     # o título e os termos do glossário ajudam o Whisper a acertar palavras técnicas
-    segs, _ = modelo.transcribe(audio, language="pt", vad_filter=True, beam_size=5,
+    segs, _ = modelo.transcribe(audio, language=s.get("idioma") or "pt", vad_filter=True, beam_size=5,
                                 initial_prompt=dica[:800] or None)
     return " ".join(x.text.strip() for x in segs).strip()

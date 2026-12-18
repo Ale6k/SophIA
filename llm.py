@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import base64
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -66,20 +67,29 @@ def modo_pdf(cfg: dict, nome: str) -> str:
 
 
 def gerar(nome: str, prompt: str, sistema: str, *, cfg: dict, cwd: Path, pdf: bytes | None = None,
-          timeout: int = 600, max_tokens: int | None = None) -> str:
-    """Executa uma tarefa (preparo, tutor, notas) com o provedor escolhido para ela."""
+          timeout: int = 600, max_tokens: int | None = None, uso: dict | None = None,
+          etiqueta: str = "") -> str:
+    """Executa uma tarefa (preparo, tutor, notas) com o provedor escolhido para ela.
+
+    Coloque no `sistema` o que se repete entre chamadas (ex.: o artigo inteiro, no tutor) e no
+    `prompt` o que muda: assim o começo do pedido fica igual e o provedor reaproveita o cache.
+    Se `uso` for um dicionário, recebe os tokens gastos (Claude Code e API Anthropic).
+    Com `etiqueta`, a chamada pode ser interrompida por interromper(etiqueta)."""
     t = tarefa(cfg, nome)
     p, modelo, esforco = t["provedor"], (t.get("modelo") or "").strip(), (t.get("esforco") or "").strip()
     with _semaforo:
+        if etiqueta and etiqueta in _interrompidas:
+            raise Interrompido()
         if p == "claude":
             return _claude(prompt, sistema, cwd=cwd, modelo=modelo, esforco=esforco,
                            ferramentas="Read" if pdf is not None else "", timeout=timeout,
-                           max_tokens=max_tokens)
+                           max_tokens=max_tokens, uso=uso, etiqueta=etiqueta)
         if p == "anthropic":
             return _anthropic(prompt, sistema, cfg=cfg, modelo=modelo, esforco=esforco, pdf=pdf,
-                              timeout=timeout, max_tokens=max_tokens)
+                              timeout=timeout, max_tokens=max_tokens, uso=uso)
         if p == "codex":
-            return _codex(prompt, sistema, cwd=cwd, modelo=modelo, esforco=esforco, timeout=timeout)
+            return _codex(prompt, sistema, cwd=cwd, modelo=modelo, esforco=esforco, timeout=timeout,
+                          etiqueta=etiqueta)
         if p == "gemini":
             return _gemini(prompt, sistema, cfg=cfg, modelo=modelo, esforco=esforco, pdf=pdf,
                            timeout=timeout, max_tokens=max_tokens)
@@ -89,6 +99,28 @@ def gerar(nome: str, prompt: str, sistema: str, *, cfg: dict, cwd: Path, pdf: by
 
 _filhos: set[subprocess.Popen] = set()
 _filhos_lock = threading.Lock()
+_por_etiqueta: dict[str, set[subprocess.Popen]] = {}
+_interrompidas: set[str] = set()
+
+
+class Interrompido(ErroIA):
+    """A chamada foi interrompida de propósito (preparo pausado ou artigo removido)."""
+
+
+def interromper(etiqueta: str) -> None:
+    """Encerra na hora as chamadas em andamento com esta etiqueta (Claude Code e Codex) e
+    recusa as próximas até liberar(etiqueta). Nas APIs HTTP a chamada em curso termina
+    normalmente; quem chamou confere o pedido de parada logo depois."""
+    with _filhos_lock:
+        _interrompidas.add(etiqueta)
+        processos = list(_por_etiqueta.get(etiqueta, ()))
+    for p in processos:
+        _matar(p)
+
+
+def liberar(etiqueta: str) -> None:
+    with _filhos_lock:
+        _interrompidas.discard(etiqueta)
 
 
 def _matar(p: subprocess.Popen) -> None:
@@ -115,7 +147,16 @@ def encerrar_filhos() -> None:
         _filhos.clear()
 
 
-def _rodar(cmd: list[str], entrada: str, cwd: Path, timeout: int, env=None, nome="") -> str:
+def _rodar(cmd: list[str], entrada: str, cwd: Path, timeout: int, env=None, nome="",
+           etiqueta="") -> str:
+    codigo, out, err = _executar(cmd, entrada, cwd, timeout, env, nome, etiqueta)
+    if codigo != 0:
+        raise ErroIA(f"{nome}: " + ((err or out).strip()[-600:] or "erro desconhecido"))
+    return out
+
+
+def _executar(cmd: list[str], entrada: str, cwd: Path, timeout: int, env=None,
+              nome="", etiqueta="") -> tuple[int, str, str]:
     try:
         p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                              text=True, encoding="utf-8", errors="replace", cwd=cwd, env=env,
@@ -124,6 +165,11 @@ def _rodar(cmd: list[str], entrada: str, cwd: Path, timeout: int, env=None, nome
         raise ErroIA(f"Não encontrei o comando `{cmd[0]}`. Instale o {nome} e faça login.")
     with _filhos_lock:
         _filhos.add(p)
+        if etiqueta:
+            _por_etiqueta.setdefault(etiqueta, set()).add(p)
+        interrompida = etiqueta in _interrompidas
+    if interrompida:                  # pediram para parar entre a checagem e o início
+        _matar(p)
     try:
         out, err = p.communicate(entrada, timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -132,9 +178,23 @@ def _rodar(cmd: list[str], entrada: str, cwd: Path, timeout: int, env=None, nome
     finally:
         with _filhos_lock:
             _filhos.discard(p)
-    if p.returncode != 0:
-        raise ErroIA(f"{nome}: " + ((err or out).strip()[-600:] or "erro desconhecido"))
-    return out
+            if etiqueta:
+                _por_etiqueta.get(etiqueta, set()).discard(p)
+    if p.returncode != 0 and etiqueta and etiqueta in _interrompidas:
+        raise Interrompido("Interrompido.")     # se terminou bem, a resposta (já paga) fica
+    return p.returncode, out, err
+
+
+def somar_uso(uso: dict | None, entrada=0, cache_escrita=0, cache_leitura=0, saida=0,
+              custo=0.0) -> None:
+    """Acumula os tokens de uma chamada. `custo` é o preço de tabela da API em dólares: na
+    assinatura não há cobrança, mas ele mostra o peso relativo de cada chamada na cota."""
+    if uso is None:
+        return
+    for k, v in (("chamadas", 1), ("entrada", entrada), ("cache_escrita", cache_escrita),
+                 ("cache_leitura", cache_leitura), ("saida", saida)):
+        uso[k] = uso.get(k, 0) + int(v or 0)
+    uso["custo_usd"] = round(uso.get("custo_usd", 0.0) + float(custo or 0.0), 4)
 
 
 # ---------------------------------------------------------------- Claude Code
@@ -142,9 +202,28 @@ def comando_claude() -> str:
     return shutil.which("claude") or "claude"
 
 
-def _claude(prompt, sistema, *, cwd, modelo, esforco, ferramentas, timeout, max_tokens) -> str:
-    cmd = [comando_claude(), "-p", "--no-session-persistence", "--system-prompt", sistema,
-           "--tools", ferramentas]
+# Sem isto, cada `claude -p` carrega os servidores MCP e conectores da conta, as skills e as
+# configurações do usuário: cerca de 18 mil tokens a mais por chamada. Com os conectores
+# carregados, a leitura de um PDF pela ferramenta Read também ficou cerca de 20 vezes mais cara
+# (medido: 4 páginas custaram ~135 mil tokens em vez de ~6 mil). A SophIA não usa nada disso.
+CLAUDE_ENXUTO = ["--strict-mcp-config", "--disable-slash-commands", "--setting-sources", ""]
+SISTEMA_EM_ARQUIVO = 6000      # acima disto (caracteres), o prompt de sistema vai por arquivo
+
+
+def _claude(prompt, sistema, *, cwd, modelo, esforco, ferramentas, timeout, max_tokens,
+            uso=None, etiqueta="") -> str:
+    cmd = [comando_claude(), "-p", "--no-session-persistence", "--output-format", "json",
+           "--tools", ferramentas, *CLAUDE_ENXUTO]
+    arq_sistema = None
+    if len(sistema) > SISTEMA_EM_ARQUIVO:
+        # a linha de comando do Windows aceita no máximo ~32 mil caracteres
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".txt",
+                                         delete=False) as f:
+            f.write(sistema)
+            arq_sistema = f.name
+        cmd += ["--system-prompt-file", arq_sistema]
+    else:
+        cmd += ["--system-prompt", sistema]
     if modelo:
         cmd += ["--model", modelo]
     if esforco:
@@ -152,7 +231,27 @@ def _claude(prompt, sistema, *, cwd, modelo, esforco, ferramentas, timeout, max_
     env = os.environ.copy()
     if max_tokens:
         env["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] = str(max_tokens)
-    return _rodar(cmd, prompt, cwd, timeout, env, "Claude Code").strip()
+    try:
+        codigo, out, err = _executar(cmd, prompt, cwd, timeout, env, "Claude Code", etiqueta)
+    finally:
+        if arq_sistema:
+            Path(arq_sistema).unlink(missing_ok=True)
+    try:
+        j = json.loads(out)
+    except ValueError:
+        j = None
+    if not isinstance(j, dict):
+        if codigo != 0:
+            raise ErroIA("Claude Code: " + ((err or out).strip()[-600:] or "erro desconhecido"))
+        return out.strip()                  # versão antiga do Claude Code, sem saída JSON
+    u = j.get("usage") or {}
+    somar_uso(uso, u.get("input_tokens"), u.get("cache_creation_input_tokens"),
+              u.get("cache_read_input_tokens"), u.get("output_tokens"), j.get("total_cost_usd"))
+    texto = str(j.get("result") or "").strip()
+    if codigo != 0 or j.get("is_error"):
+        raise ErroIA("Claude Code: " + (texto[-600:] or (err or "").strip()[-600:]
+                                        or "erro desconhecido"))
+    return texto
 
 
 def claude(prompt: str, sistema: str, *, cwd: Path, modelo: str = "", ferramentas: str = "",
@@ -163,7 +262,7 @@ def claude(prompt: str, sistema: str, *, cwd: Path, modelo: str = "", ferramenta
 
 
 # ---------------------------------------------------------------- Codex CLI (ChatGPT)
-def _codex(prompt, sistema, *, cwd, modelo, esforco, timeout) -> str:
+def _codex(prompt, sistema, *, cwd, modelo, esforco, timeout, etiqueta="") -> str:
     exe = shutil.which("codex") or "codex"
     with tempfile.TemporaryDirectory() as tmp:
         saida = Path(tmp) / "resposta.txt"
@@ -175,7 +274,7 @@ def _codex(prompt, sistema, *, cwd, modelo, esforco, timeout) -> str:
             cmd += ["-c", f'model_reasoning_effort="{esforco}"']
         cmd.append("-")                       # o pedido vem pela entrada padrão
         texto = f"{sistema}\n\n---\n\n{prompt}\n\nResponda apenas com o texto pedido; não edite arquivos."
-        out = _rodar(cmd, texto, cwd, timeout, None, "Codex CLI")
+        out = _rodar(cmd, texto, cwd, timeout, None, "Codex CLI", etiqueta)
         return (saida.read_text(encoding="utf-8") if saida.exists() else out).strip()
 
 
@@ -246,7 +345,7 @@ _COM_RESERVA = ("claude-fable-5-2", "claude-fable-5-1", "claude-opus-5-5", "clau
                 "claude-sonnet-5-5")
 
 
-def _anthropic(prompt, sistema, *, cfg, modelo, esforco, pdf, timeout, max_tokens) -> str:
+def _anthropic(prompt, sistema, *, cfg, modelo, esforco, pdf, timeout, max_tokens, uso=None) -> str:
     import anthropic
 
     chave = cfg["llm"].get("anthropic_chave")
@@ -259,7 +358,9 @@ def _anthropic(prompt, sistema, *, cfg, modelo, esforco, pdf, timeout, max_token
             "type": "base64", "media_type": "application/pdf",
             "data": base64.standard_b64encode(pdf).decode()}})
     conteudo.append({"type": "text", "text": prompt})
-    args: dict = {"model": modelo, "max_tokens": max_tokens or 64000, "system": sistema,
+    # o prompt de sistema é a parte que se repete entre chamadas: marcado para o cache
+    sis = [{"type": "text", "text": sistema, "cache_control": {"type": "ephemeral"}}]
+    args: dict = {"model": modelo, "max_tokens": max_tokens or 64000, "system": sis,
                   "messages": [{"role": "user", "content": conteudo}]}
     if esforco:
         args["output_config"] = {"effort": esforco}
@@ -282,6 +383,9 @@ def _anthropic(prompt, sistema, *, cfg, modelo, esforco, pdf, timeout, max_token
         raise ErroIA(f"API Anthropic ({e.status_code}): {e.message}")
     except anthropic.APIConnectionError as e:
         raise ErroIA(f"API Anthropic: sem conexão ({e}).")
+    u = msg.usage
+    somar_uso(uso, u.input_tokens, getattr(u, "cache_creation_input_tokens", 0),
+              getattr(u, "cache_read_input_tokens", 0), u.output_tokens)
     if msg.stop_reason == "refusal":
         raise ErroIA("O Claude recusou este pedido.")
     return "".join(b.text for b in msg.content if b.type == "text").strip()
@@ -364,8 +468,10 @@ def texto_pdf(caminho: Path, de: int, ate: int) -> str:
 
 
 # ---------------------------------------------------------------- prompts
+# Os prompts são escritos em português, mas a saída sai no idioma do artigo ({idioma}): os
+# modelos seguem a instrução de idioma de saída independentemente do idioma do prompt.
 SISTEMA_PREPARO = """Você é roteirista: adapta artigos científicos para serem OUVIDOS, como uma \
-palestra calma em português do Brasil. Quem ouve não vê o texto, as figuras nem as equações. \
+palestra calma em {idioma}. Quem ouve não vê o texto, as figuras nem as equações. \
 Responda somente no formato de linhas pedido, sem markdown e sem comentários."""
 
 MODOS = {
@@ -377,6 +483,9 @@ MODOS = {
 }
 
 REGRAS_PREPARO = """Regras:
+- Escreva todas as falas em {idioma}. Se o artigo estiver em outro idioma, traduza com fidelidade, \
+sem perder nuances nem dados; mantenha nomes próprios e, quando ajudar, diga uma vez o termo \
+técnico original. O título, o glossário e os nomes das seções também vão em {idioma}.
 - NÃO leia: cabeçalhos e rodapés, números de página, nome do periódico, DOI, licenças, e-mails, \
 afiliações, textos do modelo da editora, agradecimentos, financiamento, conflitos de interesse, \
 declarações de dados e a lista de referências.
@@ -386,12 +495,13 @@ declarações de dados e a lista de referências.
 ouve: o que ela mostra, a tendência ou o achado principal e um quadro mental ou analogia que \
 ajude a imaginar. Comece com "Na figura 1..." ou "Na tabela 2...".
 - Equações: diga em palavras o que elas significam, sem ditar símbolos.
-- Escreva números, siglas e símbolos como se falam ("p menor que zero vírgula zero cinco"). \
-Explique cada sigla na primeira vez.
+- Escreva números, siglas e símbolos como se falam em {idioma} (em português, por exemplo: \
+"p menor que zero vírgula zero cinco"). Explique cada sigla na primeira vez.
 - Parágrafos de até 120 palavras, ritmo calmo e fluido.
 - Se a parte anterior terminou no meio de uma frase ou ideia, continue sem repetir."""
 
-FORMATO_PREPARO = """Formato da saída: uma linha por item, cada linha começando por um destes rótulos:
+FORMATO_PREPARO = """Formato da saída: uma linha por item, cada linha começando por um destes rótulos \
+(os rótulos ficam sempre como estão, em maiúsculas, sem traduzir):
 {cabecalho}SECAO: nome da seção, quando uma nova seção começar
 FALA: um parágrafo a ser lido
 FIGURA: a explicação falada de uma figura, tabela ou equação
@@ -404,10 +514,16 @@ GLOSSARIO: termo | explicação em uma frase   (de 5 a 10 linhas: os conceitos-c
 ouve precisa conhecer para acompanhar o artigo)
 """
 
+# só nos idiomas sem frase de abertura pronta (idiomas.py): a IA a escreve no idioma certo
+LINHA_ABERTURA = """ABERTURA: duas ou três frases em {idioma} que abrem a escuta: anunciam o \
+artigo (título e autores), citam os conceitos do glossário e convidam a interromper para perguntar
+"""
+
 SISTEMA_TUTOR = """Você é um tutor que acompanha alguém ouvindo um artigo científico em \
 áudio, como numa palestra. A escuta foi pausada para perguntar, tirar uma dúvida ou elaborar uma ideia em \
 voz alta (a fala foi transcrita automaticamente e pode ter pequenos erros). Sua resposta será \
-lida por voz sintética: escreva em português do Brasil, em texto corrido, sem markdown, sem \
+lida por voz sintética: escreva sempre em {idioma}, mesmo que a pergunta venha em outro \
+idioma, em texto corrido, sem markdown, sem \
 listas, sem emojis e sem URLs. Seja claro, caloroso e direto. Fale diretamente com quem ouve, tratando por "você", e use \
 linguagem neutra quanto a gênero (sem adjetivos ou particípios que marquem gênero ao se referir a essa pessoa). Explique conceitos com um exemplo \
 ou analogia concreta. Conecte ao trecho do artigo quando ajudar; quando for além do artigo, use \
@@ -420,5 +536,10 @@ responda com base no texto completo e avise quando estiver adiantando algo que a
 ouvido ("mais adiante, o autor mostra que..."). Para dúvidas sobre o trecho atual, foque nele."""
 
 SISTEMA_NOTAS = """Você transforma uma sessão de estudo (um artigo ouvido, mais as perguntas, \
-ideias e marcações da pessoa) em notas Markdown para o Obsidian. Escreva em português do Brasil. \
+ideias e marcações da pessoa) em notas Markdown para o Obsidian. Escreva em {idioma}. \
 Siga exatamente o formato de saída pedido, sem nenhum texto fora dos marcadores."""
+
+
+def prompt(modelo: str, idioma: str) -> str:
+    """Um dos prompts acima com o idioma do artigo ("inglês", "português do Brasil"...)."""
+    return modelo.replace("{idioma}", idioma)

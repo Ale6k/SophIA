@@ -43,6 +43,9 @@ PADRAO = {
         "eleven_modelo": "eleven_multilingual_v2",
         "eleven_velocidade": 0.92,
         "eleven_estabilidade": 0.6,
+        # vozes do Edge por idioma do conteúdo: {"en": {"leitor": "...", "tutor": "..."}};
+        # idioma sem escolha usa as vozes padrão de idiomas.py
+        "edge_vozes": {},
     },
     "stt": {
         "provedor": "local",                   # local | elevenlabs
@@ -64,7 +67,9 @@ PADRAO = {
         "openai_url": "https://api.openai.com/v1",   # ou http://127.0.0.1:1234/v1 (LM Studio)
         "palavras_resposta": 120,
         "modo_leitura": "palestra",            # palestra | fiel
+        "idioma_conteudo": "pt-BR",            # idioma padrão do roteiro e das respostas (idiomas.py)
     },
+    "interface": {"idioma": ""},           # pt | en | es; vazio = o do navegador
     "configurado": False,                  # vira True quando a pessoa salva as configurações
     "notas": {"pasta": "cofre"},
     "player": {
@@ -106,6 +111,13 @@ def carregar() -> dict:
                 for t in tarefas:
                     if valor and llm["tarefas"][t]["provedor"] == "claude":
                         llm["tarefas"][t]["modelo"] = valor
+        # vozes de antes do suporte a idiomas: eram as do português do Brasil
+        tts = cfg["tts"]
+        if not tts.get("edge_vozes"):
+            tts["edge_vozes"] = {"pt-BR": {"leitor": tts["edge_voz"], "tutor": tts["edge_voz_tutor"]}}
+        pt = tts["edge_vozes"].get("pt-BR") or {}    # edge_voz segue a escolha do português
+        tts["edge_voz"] = pt.get("leitor") or tts["edge_voz"]
+        tts["edge_voz_tutor"] = pt.get("tutor") or tts["edge_voz_tutor"]
         return cfg
 
 
